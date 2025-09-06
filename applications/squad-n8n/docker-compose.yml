@@ -1,0 +1,58 @@
+version: '3'
+
+services:
+  n8n-import:
+    image: n8nio/n8n:latest
+    networks: ['ssi_shared_network']
+    container_name: n8n-import
+    entrypoint: /bin/sh
+    command:
+      - "-c"
+      - "n8n import:credentials --separate --input=/backup/credentials && n8n import:workflow --separate --input=/backup/workflows"
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=db_squad_postgresql_postgres
+      - DB_POSTGRESDB_USER=${POSTGRES_USER}
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD}
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - N8N_ENCRYPTION_KEY
+      - N8N_USER_MANAGEMENT_JWT_SECRET
+    volumes:
+      - ../../n8n/backup:/backup
+    depends_on:
+      db_squad_postgresql_postgres:
+        condition: service_healthy
+
+  n8n:
+    image: n8nio/n8n:latest
+    networks: ['ssi_shared_network']
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - 5678:5678
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=db_squad_postgresql_postgres
+      - DB_POSTGRESDB_USER=${POSTGRES_USER}
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD}
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - N8N_ENCRYPTION_KEY
+      - N8N_USER_MANAGEMENT_JWT_SECRET
+    volumes:
+      - n8n_storage:/home/node/.n8n
+      - ../../n8n/backup:/backup
+      - ../../shared:/data/shared
+    depends_on:
+      db_squad_postgresql_postgres:
+        condition: service_healthy
+      app_squad_n8n_n8n_import:
+        condition: service_completed_successfully
+
+volumes:
+  n8n_storage:
+
+networks:
+  ssi_shared_network:
+    external: true

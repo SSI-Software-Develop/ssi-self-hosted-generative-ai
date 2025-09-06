@@ -1,0 +1,68 @@
+version: '3'
+
+services:
+  ollama-cpu:
+    profiles: ["cpu"]
+    image: ollama/ollama:latest
+    container_name: ollama
+    networks: ['ssi_shared_network']
+    restart: unless-stopped
+    ports:
+      - 11434:11434
+    volumes:
+      - ollama_storage:/root/.ollama
+
+  ollama-gpu:
+    profiles: ["gpu-nvidia"]
+    image: ollama/ollama:latest
+    container_name: ollama
+    networks: ['ssi_shared_network']
+    restart: unless-stopped
+    ports:
+      - 11434:11434
+    volumes:
+      - ollama_storage:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  ollama-pull-llama-cpu:
+    profiles: ["cpu"]
+    image: ollama/ollama:latest
+    networks: ['ssi_shared_network']
+    container_name: ollama-pull-llama
+    volumes:
+      - ollama_storage:/root/.ollama
+    entrypoint: /bin/sh
+    command:
+      - "-c"
+      - "sleep 3; OLLAMA_HOST=ollama:11434 ollama pull llama3.1; OLLAMA_HOST=ollama:11434 ollama pull nomic-embed-text"
+    depends_on:
+      - app_squad_ollama_ollama_cpu
+
+  ollama-pull-llama-gpu:
+    profiles: ["gpu-nvidia"]
+    image: ollama/ollama:latest
+    networks: ['ssi_shared_network']
+    container_name: ollama-pull-llama
+    volumes:
+      - ollama_storage:/root/.ollama
+    entrypoint: /bin/sh
+    command:
+      - "-c"
+      - "sleep 3; OLLAMA_HOST=ollama:11434 ollama pull llama3.1; OLLAMA_HOST=ollama:11434 ollama pull nomic-embed-text"
+    depends_on:
+      - app_squad_ollama_ollama_gpu
+
+volumes:
+  ollama_storage:
+    name: ollama_storage
+    external: true
+
+networks:
+  ssi_shared_network:
+    external: true
